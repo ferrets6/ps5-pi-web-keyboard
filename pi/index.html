@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PS5 Tastiera</title>
+<style>
+  :root{
+    --bg:#121316; --panel:#1c1e23; --border:#2c2f36; --text:#e8e8ea;
+    --muted:#8a8d94; --accent:#4f8cff; --accent-press:#3a6fd8; --danger:#ff5f5f; --ok:#3ecf6d; --warn:#f5a524;
+    --key:#25272e; --key-border:#33363e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{padding:12px;max-width:560px;margin:0 auto;}
+  h1{font-size:16px;font-weight:600;margin:4px 0 12px;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:14px;}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px;font-weight:600;}
+  .stato{display:flex;align-items:center;gap:8px;font-size:15px;margin:4px 0;}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none;}
+  .dot.verde{background:var(--ok);} .dot.arancio{background:var(--warn);} .dot.rosso{background:var(--danger);}
+  button.btn{font:inherit;color:var(--text);background:var(--key);border:1px solid var(--key-border);
+    border-radius:10px;padding:10px 8px;cursor:pointer;user-select:none;touch-action:manipulation;}
+  button.btn:active,button.btn.pressed{background:var(--accent-press);border-color:var(--accent-press);}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  button:disabled{opacity:.5;}
+  .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:0 auto;}
+  .dpad button{height:72px;font-size:26px;}
+  .dpad .ok{font-size:18px;font-weight:600;background:#2c3550;}
+  .row{display:flex;gap:8px;margin-top:8px;}
+  .row button{flex:1;}
+  textarea{width:100%;min-height:70px;background:var(--key);border:1px solid var(--border);
+    border-radius:10px;color:var(--text);font:inherit;padding:10px;resize:vertical;}
+  .last{text-align:center;color:var(--muted);font-size:13px;min-height:18px;margin-top:10px;}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PS5 Tastiera</h1>
+
+  <div class="panel">
+    <h2>Stato</h2>
+    <div class="stato"><span class="dot" id="dotPs5"></span> PS5: <b id="txtPs5">…</b></div>
+    <div class="stato"><span class="dot" id="dotKbd"></span> Tastiera: <b id="txtKbd">…</b></div>
+    <div class="row"><button class="btn primary" id="btnAccendi">Accendi PS5</button><button class="btn" id="btnAssocia">Associa</button></div>
+  </div>
+
+  <div class="panel">
+    <h2>Comandi</h2>
+    <div class="dpad">
+      <span></span><button class="btn" data-k="su">&uarr;</button><span></span>
+      <button class="btn" data-k="sx">&larr;</button><button class="btn ok" data-k="ok">OK</button><button class="btn" data-k="dx">&rarr;</button>
+      <span></span><button class="btn" data-k="giu">&darr;</button><span></span>
+    </div>
+    <div class="row">
+      <button class="btn" data-k="indietro">Indietro</button>
+      <button class="btn" data-k="canc">&#9003; Canc</button>
+      <button class="btn" data-k="spazio">Spazio</button>
+    </div>
+    <div class="last" id="last">&nbsp;</div>
+    <div class="hint">Da PC funzionano anche frecce, Invio, Esc e Backspace della tastiera vera.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Scrivi</h2>
+    <textarea id="testo" placeholder="Testo da scrivere sulla PS5 (layout italiano, anche àèéìòù € @ #)" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn primary" id="btnInvia">Invia</button>
+      <button class="btn" id="btnPulisci">Pulisci</button>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const NOMI = {su:"↑", giu:"↓", sx:"←", dx:"→", ok:"OK", indietro:"Indietro", canc:"Canc", spazio:"Spazio"};
+const COL_PS5 = {accesa:"verde", riposo:"arancio", spenta:"rosso"};
+const COL_KBD = {collegata:"verde", connessione:"arancio", "non collegata":"rosso"};
+
+function setKbd(s){ $("txtKbd").textContent = s; $("dotKbd").className = "dot " + (COL_KBD[s] || ""); }
+function setPs5(s){ $("txtPs5").textContent = s; $("dotPs5").className = "dot " + (COL_PS5[s] || ""); }
+
+async function post(url, body){
+  try {
+    const r = await fetch(url, {method:"POST", body});
+    const j = await r.json();
+    if (j.tastiera) setKbd(j.tastiera);
+    if (j.errore) $("last").textContent = "errore: " + j.errore;
+    return j;
+  } catch(e){ $("last").textContent = "server non raggiungibile"; }
+}
+
+function tasto(k){
+  $("last").textContent = NOMI[k];
+  post("api/tasto/" + k);
+}
+
+document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => tasto(b.dataset.k)));
+
+const FISICI = {ArrowUp:"su", ArrowDown:"giu", ArrowLeft:"sx", ArrowRight:"dx", Enter:"ok", Escape:"indietro", Backspace:"canc"};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || !FISICI[e.key]) return;
+  e.preventDefault();
+  const b = document.querySelector(`[data-k="${FISICI[e.key]}"]`);
+  b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 120);
+  tasto(FISICI[e.key]);
+});
+
+$("btnInvia").onclick = async () => {
+  const j = await post("api/testo", $("testo").value);
+  if (j) $("last").textContent = `testo: ${j.inviati} caratteri`;
+};
+$("btnPulisci").onclick = () => { $("testo").value = ""; };
+
+$("btnAccendi").onclick = async () => {
+  const b = $("btnAccendi"); b.disabled = true; b.textContent = "Accensione…";
+  const j = await post("api/accendi");
+  b.textContent = j && j.ok ? "Comando inviato" : "Errore accensione";
+  setTimeout(() => { b.disabled = false; b.textContent = "Accendi PS5"; }, 4000);
+  aggiorna();
+};
+
+$("btnAssocia").onclick = async () => {
+  if (!confirm("Dimenticare l'associazione attuale? Poi sul dispositivo scegli \"PS5 Web Keyboard\" entro 5 minuti.")) return;
+  await post("api/associa");
+  $("last").textContent = 'visibile come "PS5 Web Keyboard": associala dal dispositivo';
+};
+
+async function aggiorna(){
+  try {
+    const j = await (await fetch("api/stato")).json();
+    setPs5(j.ps5); setKbd(j.tastiera);
+  } catch(e){ setPs5("server non raggiungibile"); }
+}
+aggiorna(); setInterval(aggiorna, 3000);
+</script>
+</body>
+</html>

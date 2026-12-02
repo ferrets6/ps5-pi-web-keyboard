@@ -1,0 +1,12 @@
+[Unit]
+Description=PS5 web keyboard (BTstack) + wake
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/pi/ps5-pi-web-keyboard/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

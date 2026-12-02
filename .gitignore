@@ -1,0 +1,5 @@
+.private/
+pi/config.json
+pi/pairing.tlv
+pi/tv_token
+pi/btstack/
